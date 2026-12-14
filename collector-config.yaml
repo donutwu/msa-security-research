@@ -1,0 +1,133 @@
+receivers:
+  opencensus:
+    endpoint: 0.0.0.0:55678
+
+  otlp/auth:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:5317
+        auth:
+          authenticator: bearertokenauth
+
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+
+  transform:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["trace_id"], trace_id.string)
+
+  filter/drop_analyzer_prometheus:
+    error_mode: ignore
+    traces:
+      span:
+        - 'resource.attributes["service.name"] == "mso-security-analyzer.default" and kind == SPAN_KIND_CLIENT'
+
+  # Event Replay �M���L�o��
+  # �u�O�d details �M order-service �� SERVER Span
+  filter/eventreplay:
+    error_mode: ignore
+    traces:
+      span:
+        - 'resource.attributes["service.name"] != "details.default" and resource.attributes["service.name"] != "order-service.default"'
+        - 'kind != SPAN_KIND_SERVER'
+
+connectors:
+  spanmetrics:
+    namespace: "traces_span_metrics"
+    dimensions:
+      - name: trace_id
+
+exporters:
+  zipkin:
+    endpoint: http://zipkin.istio-system.svc:9411/api/v2/spans
+
+  debug:
+    verbosity: detailed
+
+  prometheus:
+    endpoint: "0.0.0.0:8889"
+
+extensions:
+  bearertokenauth:
+    token: "somerandomtoken"
+
+  health_check:
+  pprof:
+  zpages:
+
+service:
+  extensions:
+    - health_check
+    - pprof
+    - zpages
+    - bearertokenauth
+
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]
+
+    # ���������� Trace Pipeline
+    traces:
+      receivers:
+        - otlp
+        - opencensus
+      processors:
+        - transform
+        - filter/drop_analyzer_prometheus
+        - batch
+      exporters:
+        - zipkin
+        - debug
+
+    traces/auth:
+      receivers:
+        - otlp/auth
+      processors:
+        - transform
+        - filter/drop_analyzer_prometheus
+        - batch
+      exporters:
+        - zipkin
+        - debug
+
+    # Event Replay �M�� Trace Pipeline
+    traces/eventreplay:
+      receivers:
+        - otlp
+        - opencensus
+      processors:
+        - transform
+        - filter/eventreplay
+        - batch
+      exporters:
+        - spanmetrics
+
+    traces/eventreplay_auth:
+      receivers:
+        - otlp/auth
+      processors:
+        - transform
+        - filter/eventreplay
+        - batch
+      exporters:
+        - spanmetrics
+
+    metrics/spanmetrics:
+      receivers:
+        - spanmetrics
+      processors:
+        - batch
+      exporters:
+        - prometheus

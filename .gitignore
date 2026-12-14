@@ -1,0 +1,49 @@
+
+# MSO Experiment Results
+/experiments/results/
+/experiments/backups/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+kubeconfig*
+*.kubeconfig
+
+# Logs
+*.log
+*.log.*
+*.stderr
+
+# Temporary Files
+*.tmp
+*.bak
+*.tar.gz
+*.zip
+*.deb
+
+# MSO defense configuration backups
+experiments/configs/**/backups/
+experiments/backups/
+
+# Backup files
+*.bak
+*.bak-*
+
+# TLS private keys and generated certificates
+*.key
+*.pem
+*.p12
+*.pfx
+*.csr
+*.srl
+

@@ -1,0 +1,50 @@
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"networking.istio.io/v1alpha3","kind":"EnvoyFilter","metadata":{"annotations":{},"name":"productpage-rate-limit","namespace":"default"},"spec":{"configPatches":[{"applyTo":"HTTP_FILTER","match":{"context":"SIDECAR_INBOUND","listener":{"filterChain":{"filter":{"name":"envoy.filters.network.http_connection_manager"}}}},"patch":{"operation":"INSERT_BEFORE","value":{"name":"envoy.filters.http.local_ratelimit","typed_config":{"@type":"type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit","filter_enabled":{"default_value":{"denominator":"HUNDRED","numerator":100},"runtime_key":"local_rate_limit_enabled"},"filter_enforced":{"default_value":{"denominator":"HUNDRED","numerator":100},"runtime_key":"local_rate_limit_enforced"},"response_headers_to_add":[{"append":false,"header":{"key":"x-local-rate-limit","value":"true"}}],"stat_prefix":"http_local_rate_limiter","token_bucket":{"fill_interval":"1s","max_tokens":200,"tokens_per_fill":200}}}}}],"workloadSelector":{"labels":{"app":"productpage"}}}}
+  creationTimestamp: "2026-06-15T08:43:18Z"
+  generation: 2
+  name: productpage-rate-limit
+  namespace: default
+  resourceVersion: "10774561"
+  uid: 6ea5807c-7507-4276-b132-297020156a8d
+spec:
+  configPatches:
+  - applyTo: HTTP_FILTER
+    match:
+      context: SIDECAR_INBOUND
+      listener:
+        filterChain:
+          filter:
+            name: envoy.filters.network.http_connection_manager
+    patch:
+      operation: INSERT_BEFORE
+      value:
+        name: envoy.filters.http.local_ratelimit
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+          filter_enabled:
+            default_value:
+              denominator: HUNDRED
+              numerator: 100
+            runtime_key: local_rate_limit_enabled
+          filter_enforced:
+            default_value:
+              denominator: HUNDRED
+              numerator: 100
+            runtime_key: local_rate_limit_enforced
+          response_headers_to_add:
+          - append: false
+            header:
+              key: x-local-rate-limit
+              value: "true"
+          stat_prefix: http_local_rate_limiter
+          token_bucket:
+            fill_interval: 1s
+            max_tokens: 200
+            tokens_per_fill: 200
+  workloadSelector:
+    labels:
+      app: productpage

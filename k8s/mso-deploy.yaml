@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mso-security-analyzer
+  namespace: default
+  labels:
+    app: mso-security-analyzer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mso-security-analyzer
+  template:
+    metadata:
+      annotations:
+        # �i�D Prometheus ������ Pod
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+        # ���������G���� Istio �T�� 8000 ���A�����w�q�������Q��������
+        traffic.sidecar.istio.io/excludeInboundPorts: "8000"
+        sidecar.istio.io/rewriteAppHTTPProbers: "true"
+      labels:
+        app: mso-security-analyzer
+    spec:
+      serviceAccountName: mso-analyzer-sa
+      containers:
+      - name: analyzer
+        image: mso-security-analyzer:v96
+
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8000
+        env:
+          - name: DDOS_BASELINE_MODE
+            value: "hybrid"
+
+          - name: DDOS_BASELINE_FILE
+            value: "/app/config/ddos_baseline.json"
+
+        volumeMounts:
+          - name: ddos-baseline
+            mountPath: /app/config/ddos_baseline.json
+            subPath: ddos_baseline.json
+            readOnly: true
+
+      volumes:
+        - name: ddos-baseline
+          configMap:
+            name: mso-ddos-baseline
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mso-security-service
+  namespace: default
+  # �b Service �h���]�[�J�����A�W�[ Prometheus ���y���\�����v
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8000"
+    prometheus.io/path: "/metrics"
+spec:
+  selector:
+    app: mso-security-analyzer
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 8000

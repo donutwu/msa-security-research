@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mso-otel-config
+  namespace: default
+data:
+  config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+          http:
+    exporters:
+      # 1. ���X���������x�A���K�A���R��������
+      logging:
+        verbosity: detailed
+      # 2. ���o�� istio-system ������ Collector
+      otlp:
+        endpoint: "opentelemetry-collector.istio-system:4317"
+        tls:
+          insecure: true
+    service:
+      pipelines:
+        traces:
+          receivers: [otlp]
+          exporters: [logging, otlp]
+        metrics:
+          receivers: [otlp]
+          exporters: [otlp]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mso-otel-collector
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mso-otel-collector
+  template:
+    metadata:
+      labels:
+        app: mso-otel-collector
+    spec:
+      containers:
+      - name: mso-otel-collector
+        image: otel/opentelemetry-collector:latest
+        args: ["--config=/etc/otel/config.yaml"]
+        volumeMounts:
+        - name: config-volume
+          mountPath: /etc/otel
+      volumes:
+      - name: config-volume
+        configMap:
+          name: mso-otel-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mso-otel-collector
+  namespace: default
+spec:
+  selector:
+    app: mso-otel-collector
+  ports:
+  - name: grpc
+    port: 4317
+    targetPort: 4317
+  - name: http
+    port: 4318
+    targetPort: 4318
